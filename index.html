@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Python Detective</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* CRT Effect */
+        .crt::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .glow-text {
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+        }
+
+        .console-cursor {
+            display: inline-block;
+            width: 10px;
+            height: 1.2em;
+            background-color: #4ade80;
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        textarea:focus {
+            outline: none;
+        }
+        
+        /* Custom scrollbar for game panels */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569; 
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-slate-900 border-b border-slate-700 p-4 flex justify-between items-center shadow-lg z-10 shrink-0">
+        <div class="flex items-center gap-3">
+            <i class="fa-solid fa-user-secret text-3xl text-sky-400"></i>
+            <h1 class="text-2xl font-bold tracking-wider glow-text">PYTHON DETECTIVE <span class="text-xs text-slate-500 align-top">v1.1</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="text-sm text-slate-400 hidden sm:block">STATUS: <span id="status-badge" class="text-green-400 font-mono">ACTIVE</span></div>
+            <div class="bg-slate-800 px-4 py-1 rounded-full border border-slate-600">
+                <span class="text-slate-400 text-xs uppercase mr-2">Level</span>
+                <span id="level-indicator" class="text-sky-400 font-bold font-mono text-lg">1/10</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col md:flex-row p-4 gap-4 overflow-hidden relative">
+        
+        <!-- Left Panel: Briefing -->
+        <div class="w-full md:w-1/3 flex flex-col gap-4 min-h-0">
+            <!-- Story Box -->
+            <div class="bg-slate-800 border-l-4 border-sky-500 rounded-r-lg p-6 shadow-xl flex-1 overflow-y-auto flex flex-col">
+                <h2 class="text-xl font-bold text-sky-400 mb-4 uppercase shrink-0"><i class="fa-solid fa-folder-open mr-2"></i>Case File</h2>
+                
+                <div id="story-content" class="prose prose-invert text-slate-300 leading-relaxed mb-6">
+                    <!-- Content injected by JS -->
+                </div>
+                
+                <div class="mt-auto">
+                    <div class="p-4 bg-slate-900 rounded border border-slate-700 mb-4">
+                        <h3 class="text-sm font-bold text-yellow-500 uppercase mb-2"><i class="fa-solid fa-lightbulb mr-2"></i>Objective</h3>
+                        <p id="objective-text" class="text-sm text-slate-300 italic">
+                            <!-- Objective injected by JS -->
+                        </p>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xs font-bold text-slate-500 uppercase mb-2">Python Knowledge Required</h3>
+                        <div id="knowledge-tags" class="flex flex-wrap gap-2">
+                            <!-- Tags injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Terminal -->
+        <div class="w-full md:w-2/3 flex flex-col gap-4 relative min-h-0">
+            
+            <!-- Code Editor -->
+            <div class="flex-1 bg-slate-900 rounded-lg border border-slate-700 shadow-xl flex flex-col overflow-hidden">
+                <div class="bg-slate-800 px-4 py-2 flex justify-between items-center border-b border-slate-700 shrink-0">
+                    <span class="text-xs text-slate-400 font-mono">main.py</span>
+                    <span class="text-xs text-slate-500"><i class="fa-brands fa-python mr-1"></i>Python 3.x</span>
+                </div>
+                <div class="relative flex-1 flex min-h-0">
+                    <!-- Line Numbers -->
+                    <div class="w-10 bg-slate-900 text-slate-600 text-right pr-2 pt-4 font-mono text-sm border-r border-slate-800 select-none overflow-hidden">
+                        1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14<br>15
+                    </div>
+                    <!-- Text Area -->
+                    <textarea id="code-editor" class="flex-1 bg-transparent text-slate-100 p-4 font-mono text-sm resize-none border-none focus:ring-0 spellcheck-false" spellcheck="false" placeholder="# Type your code here..."></textarea>
+                </div>
+            </div>
+
+            <!-- Console Output -->
+            <div class="h-48 bg-black rounded-lg border border-slate-700 shadow-xl flex flex-col overflow-hidden crt shrink-0">
+                <div class="bg-slate-800 px-4 py-1 flex justify-between items-center border-b border-slate-700 z-10 shrink-0">
+                    <span class="text-xs text-slate-400 font-mono">TERMINAL OUTPUT</span>
+                    <button id="run-btn" class="bg-green-600 hover:bg-green-500 text-white text-xs px-3 py-1 rounded transition-colors flex items-center gap-1">
+                        <i class="fa-solid fa-play"></i> RUN CODE
+                    </button>
+                </div>
+                <div id="console-output" class="p-4 font-mono text-sm text-green-400 overflow-y-auto flex-1 z-0">
+                    <div class="text-slate-500 italic">Ready to execute...</div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Overlay for Win/Level Up -->
+    <div id="modal-overlay" class="fixed inset-0 bg-black bg-opacity-80 z-50 hidden flex items-center justify-center backdrop-blur-sm p-4">
+        <div class="bg-slate-800 p-8 rounded-lg border border-sky-500 max-w-md w-full shadow-2xl transform transition-all scale-100">
+            <div class="text-center">
+                <div class="w-16 h-16 bg-sky-900 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-sky-400">
+                    <i id="modal-icon" class="fa-solid fa-check text-2xl text-sky-400"></i>
+                </div>
+                <h2 id="modal-title" class="text-2xl font-bold text-white mb-2">Level Complete!</h2>
+                <p id="modal-message" class="text-slate-300 mb-6">System access granted. Proceeding to next security layer.</p>
+                <button id="next-level-btn" class="bg-sky-600 hover:bg-sky-500 text-white px-6 py-2 rounded font-bold transition-colors w-full">
+                    CONTINUE
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Game State & Data ---
+        let currentLevel = 0;
+        
+        const levels = [
+            {
+                id: 1,
+                title: "The Locked Gate",
+                story: `You stand before the high-tech gates of CyberCorp. The guard droid is asleep, but the voice activation panel is active. <br><br>The screen reads: <span class="text-red-400 font-mono">"INPUT REQUIRED: IDENTIFY YOURSELF"</span>.`,
+                objective: "Use the <code>print()</code> function to display the text: \"Detective\".",
+                tags: ["print", "strings"],
+                hint: "Example: print(\"Hello\")",
+                check: (code) => {
+                    const normalized = code.replace(/\s/g, ''); 
+                    return /print\(["']Detective["']\)/.test(normalized) || 
+                           (code.includes('print') && code.includes('Detective'));
+                },
+                successMsg: "Voice recognized. Gate opening...",
+                errorMsg: "The gate beeps: 'Invalid Voice Pattern'. Did you use the print command correctly?"
+            },
+            {
+                id: 2,
+                title: "The Digital Safe",
+                story: `You're inside. On the desk sits a digital safe. A sticky note underneath it has a number scribbled on it: <strong>42</strong>.<br><br>The safe's interface requires you to assign this number to a variable named <code>secret_code</code> to unlock it.`,
+                objective: "Create a variable named <code>secret_code</code> and set it equal to <code>42</code>.",
+                tags: ["variables", "assignment", "numbers"],
+                hint: "Example: score = 10",
+                check: (code) => {
+                    return /secret_code\s*=\s*42/.test(code);
+                },
+                successMsg: "Variable stored. Safe unlocking... Click... Open!",
+                errorMsg: "The safe display flashes RED. Make sure you named the variable 'secret_code' and assigned 42 to it."
+            },
+            {
+                id: 3,
+                title: "The Corrupted Log",
+                story: `The safe contained a hard drive, but the data is messy. You need to flag this evidence for the forensics team without altering the code itself.<br><br>Chief always says: "Good detectives leave notes."`,
+                objective: "Add a comment using the <code>#</code> symbol that says \"Evidence found\".",
+                tags: ["comments", "documentation"],
+                hint: "Example: # This is a comment",
+                check: (code) => {
+                    return /#.*Evidence found/i.test(code);
+                },
+                successMsg: "Note attached. Forensics team notified.",
+                errorMsg: "System Warning: No annotation detected. Use '#' to start a comment."
+            },
+            {
+                id: 4,
+                title: "The Decryption Key",
+                story: `You found an encrypted file named 'data.enc'. The decryption key calculation is scrawled on the wall: "Fifty plus Fifty".<br><br>The system requires you to calculate this and store it in a variable.`,
+                objective: "Create a variable `key` and assign it the result of `50 + 50`.",
+                tags: ["math", "operators"],
+                hint: "Example: total = 10 + 20",
+                check: (code) => {
+                    return /key\s*=\s*50\s*\+\s*50/.test(code) || /key\s*=\s*100/.test(code);
+                },
+                successMsg: "Key calculated: 100. File decrypted.",
+                errorMsg: "Decryption failed. Did you add 50 + 50 and assign it to 'key'?"
+            },
+            {
+                id: 5,
+                title: "Merging Data",
+                story: `We have two fragments of a password. Fragment A is "PASS" and Fragment B is "WORD".<br><br>We need to combine them to login to the mainframe.`,
+                objective: "Use `print()` to display the concatenation of \"PASS\" and \"WORD\" using the `+` operator.",
+                tags: ["strings", "concatenation"],
+                hint: "Example: print(\"Hello\" + \"World\")",
+                check: (code) => {
+                    const norm = code.replace(/\s+/g, ' '); // Normalize spaces
+                    return /print\s*\(\s*["']PASS["']\s*\+\s*["']WORD["']\s*\)/.test(norm);
+                },
+                successMsg: "Password accepted: PASSWORD.",
+                errorMsg: "Login failed. Did you combine the strings correctly inside the print function?"
+            },
+            {
+                id: 6,
+                title: "The Suspect List",
+                story: `Witnesses identified three suspects: "Red", "Green", and "Blue".<br><br>We need to organize this data for the database.`,
+                objective: "Create a list variable named `suspects` containing these three strings: \"Red\", \"Green\", \"Blue\".",
+                tags: ["lists", "arrays"],
+                hint: "Example: colors = [\"Red\", \"Blue\"]",
+                check: (code) => {
+                    const norm = code.replace(/\s+/g, ''); // Remove all spaces
+                    return /suspects=\[["']Red["'],["']Green["'],["']Blue["']\]/.test(norm);
+                },
+                successMsg: "Database updated. Suspects logged.",
+                errorMsg: "Database error. Check your list syntax: brackets [] and commas between items."
+            },
+            {
+                id: 7,
+                title: "Target Identification",
+                story: `The suspect list is <code class="bg-slate-700 px-1">['Red', 'Green', 'Blue']</code>.<br><br>Intel confirms the *second* person in the list is the culprit. Remember, Python counts from 0!`,
+                objective: "Print the item at index 1 of the list named `suspects`.",
+                tags: ["lists", "indexing"],
+                hint: "Assume the list 'suspects' exists. Example: print(my_list[1])",
+                check: (code) => {
+                    const norm = code.replace(/\s+/g, '');
+                    return /print\(suspects\[1\]\)/.test(norm);
+                },
+                successMsg: "Target Identified: Green. Pursuit engaged.",
+                errorMsg: "Target lost. Did you access index [1]?"
+            },
+            {
+                id: 8,
+                title: "System Status",
+                story: `The mainframe is asking for a status report. It needs a boolean value to confirm the system is online.`,
+                objective: "Create a variable `online` and set it to `True`.",
+                tags: ["booleans", "variables"],
+                hint: "Remember to capitalize True!",
+                check: (code) => {
+                    return /online\s*=\s*True/.test(code);
+                },
+                successMsg: "System status: ONLINE.",
+                errorMsg: "System error. Did you set online = True (capital T)?"
+            },
+            {
+                id: 9,
+                title: "Security Check",
+                story: `We need to verify if the clearance level (5) is sufficient for the door (level 3).`,
+                objective: "Write an if statement checking `if 5 > 3:` and inside it, `print(\"Access\")`.",
+                tags: ["if-statements", "logic"],
+                hint: "Don't forget the colon : at the end of the if line, and indentation!",
+                check: (code) => {
+                    const norm = code.replace(/\s+/g, ' '); // Normalize spaces
+                    return /if 5 > 3:/.test(norm) && /print\(["']Access["']\)/.test(norm);
+                },
+                successMsg: "Access Granted.",
+                errorMsg: "Access Denied. Check your if-statement syntax and indentation."
+            },
+            {
+                id: 10,
+                title: "Data Wipe",
+                story: `The culprits are tracking us. We need to clear our tracks by printing "Delete" 5 times using a loop.`,
+                objective: "Write a loop `for i in range(5):` and inside it `print(\"Delete\")`.",
+                tags: ["loops", "range"],
+                hint: "Indent the print statement under the for loop.",
+                check: (code) => {
+                    const norm = code.replace(/\s+/g, ''); // strict check
+                    // Check for: foriinrange(5): followed eventually by print("Delete")
+                    return /foriinrange\(5\):/.test(norm) && /print\(["']Delete["']\)/.test(norm);
+                },
+                successMsg: "Tracks deleted. You have vanished. CASE CLOSED.",
+                errorMsg: "Wipe failed. Did you use the range(5) loop correctly?"
+            }
+        ];
+
+        // --- DOM Elements ---
+        const editor = document.getElementById('code-editor');
+        const consoleOutput = document.getElementById('console-output');
+        const runBtn = document.getElementById('run-btn');
+        const levelIndicator = document.getElementById('level-indicator');
+        const storyContent = document.getElementById('story-content');
+        const objectiveText = document.getElementById('objective-text');
+        const knowledgeTags = document.getElementById('knowledge-tags');
+        const modal = document.getElementById('modal-overlay');
+        const nextBtn = document.getElementById('next-level-btn');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMsg = document.getElementById('modal-message');
+
+        // --- Functions ---
+
+        function loadLevel(index) {
+            if (index >= levels.length) {
+                // Game Over / Win Screen
+                showWinScreen();
+                return;
+            }
+
+            const level = levels[index];
+            levelIndicator.innerText = `${level.id}/${levels.length}`;
+            storyContent.innerHTML = level.story;
+            objectiveText.innerHTML = level.objective;
+            
+            // Clear tags and add new ones
+            knowledgeTags.innerHTML = '';
+            level.tags.forEach(tag => {
+                const badge = document.createElement('span');
+                badge.className = "bg-slate-700 text-slate-300 text-xs px-2 py-1 rounded border border-slate-600 font-mono";
+                badge.innerText = tag;
+                knowledgeTags.appendChild(badge);
+            });
+
+            // Clear Editor for new level
+            editor.value = "";
+            consoleOutput.innerHTML = `<div class="text-slate-500 italic">Ready to execute Level ${level.id}...</div>`;
+        }
+
+        function logToConsole(msg, type = 'info') {
+            const line = document.createElement('div');
+            line.className = "mb-1 font-mono break-all";
+            
+            const prefix = document.createElement('span');
+            prefix.className = "mr-2 select-none";
+
+            if (type === 'error') {
+                line.className += " text-red-400";
+                prefix.innerText = ">> [ERROR]";
+            } else if (type === 'success') {
+                line.className += " text-green-400";
+                prefix.innerText = ">> [SYS]";
+            } else if (type === 'print') {
+                line.className += " text-white";
+                prefix.innerText = ">";
+            } else {
+                prefix.innerText = ">>";
+            }
+            
+            line.appendChild(prefix);
+            line.appendChild(document.createTextNode(msg));
+            consoleOutput.appendChild(line);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        function runCode() {
+            const code = editor.value;
+            const currentLevelData = levels[currentLevel];
+
+            // 1. Simulate Python Print Output
+            // Simple regex to extract print content for visual feedback
+            const printMatches = code.matchAll(/print\s*\((["'])(.*?)\1\)/g);
+            consoleOutput.innerHTML = ''; // Clear console on run
+            
+            let hasPrint = false;
+            for (const match of printMatches) {
+                logToConsole(match[2], 'print');
+                hasPrint = true;
+            }
+
+            if (!hasPrint && code.trim() !== '') {
+                 logToConsole("Code executed. (No output)", 'info');
+            }
+
+            // 2. Check Win Condition
+            let passed = false;
+            try {
+                passed = currentLevelData.check(code);
+            } catch (e) {
+                console.error(e);
+            }
+
+            setTimeout(() => {
+                if (passed) {
+                    logToConsole(currentLevelData.successMsg, 'success');
+                    setTimeout(() => showModal(true), 1000);
+                } else {
+                    logToConsole(currentLevelData.errorMsg, 'error');
+                    logToConsole(`HINT: ${currentLevelData.hint}`, 'info');
+                }
+            }, 500);
+        }
+
+        function showModal(success) {
+            if (currentLevel >= levels.length - 1) {
+                modalTitle.innerText = "Case Closed!";
+                modalMsg.innerText = "Congratulations, Detective! You've mastered the basics of Python and solved the case.";
+                nextBtn.innerText = "RESTART MISSION";
+                nextBtn.onclick = () => location.reload();
+            } else {
+                modalTitle.innerText = "Level Complete!";
+                modalMsg.innerText = levels[currentLevel].successMsg;
+                nextBtn.innerText = "NEXT LEVEL";
+                nextBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    currentLevel++;
+                    loadLevel(currentLevel);
+                };
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function showWinScreen() {
+            // Handled in showModal logic for simplicity
+        }
+
+        // --- Event Listeners ---
+        runBtn.addEventListener('click', runCode);
+        
+        // Support Ctrl+Enter to run
+        editor.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                runCode();
+            }
+        });
+
+        // --- Initialization ---
+        loadLevel(0);
+
+    </script>
+</body>
+</html>
